@@ -1,13 +1,18 @@
 class Solution
 	TRACK = "roygbv".split("").freeze
-	START_REARRANGE_ON = "r"
-	REARRANGED_PRECEDENCE = TRACK[1...].reverse
+	REARRANGED_PRECEDENCE = ["r"] + TRACK[1...].reverse
+
+	def initialize(input)
+		@program = input.freeze
+	end
 
 	def calculate_distance(with: nil)
 		calc_travel(with == :rearranged_program ? rearranged_program : program)
 	end
 
 	private
+
+	attr_reader :program
 
 	def calc_travel(program)
 		previous_position = 0
@@ -23,18 +28,21 @@ class Solution
 	end
 
 	def rearranged_program
-		return @rearranged_program if defined?(@rearranged_program)
-		@rearranged_program = [START_REARRANGE_ON] * program.count(START_REARRANGE_ON)
-		REARRANGED_PRECEDENCE.each { |e| @rearranged_program = @rearranged_program + ([e] * program.count(e)) }
-		@rearranged_program
+		@rearranged_program ||= REARRANGED_PRECEDENCE.flat_map { |e| [e] * appearances[e] }
 	end
 
-	def program
-		@program ||= File.read("inputs/2.txt").split("").freeze
+	def appearances
+		@appearances ||= program.each.with_object(Hash.new(0)) { |e, h| h[e] += 1 }
 	end
 end
 
-sol = Solution.new
+sol = Solution.new(File.read("inputs/2.txt").split(""))
 
-puts sol.calculate_distance
-puts sol.calculate_distance(with: :rearranged_program)
+star_one = sol.calculate_distance
+star_two = sol.calculate_distance(with: :rearranged_program)
+
+raise unless star_one == 3600
+raise unless star_two == 5911
+
+puts "*: #{star_one}"
+puts "**: #{star_two}"
