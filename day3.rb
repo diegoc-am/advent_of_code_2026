@@ -9,7 +9,7 @@ class Solution
 		return @squares if defined?(@squares)
 		@squares = []
 		@input.each.with_index { |row, i| row.each.with_index { |node, j| @squares.push(*find_squares(i, j)) if node == TREE } }
-		@squares
+		@squares = @squares.uniq
 	end
 
 	def count
@@ -19,15 +19,23 @@ class Solution
 	private
 
 	def find_squares(x, y)
-		result = Range.new(x, @input[x].size, true)
-			.map { |i| Point.new(x: i, y: y) if @input[i][y] == TREE && i != x }
-			.compact
-			.map do |node, a| 
-				square = Square.new(Point.new(x: x, y: y), node, @input, TREE)
-				square if square.valid?
+		origin = Point.new(x: x, y: y)
+
+		@input.each_with_index.flat_map do |row, i|
+			row.each_with_index.filter_map do |node, j|
+			  next unless node == TREE
+			  next if i == x && j == y
+
+			  square = Square.new(
+			    origin,
+			    Point.new(x: i, y: j),
+			    @input,
+			    TREE
+			  )
+
+			  square if square.valid?
 			end
-		
-		result.compact
+		end
 	end
 	
 	def to_s
@@ -45,6 +53,8 @@ class Square
 
 	attr_reader :top_left, :top_right, :bottom_right, :bottom_left
 
+	alias == eql?
+
 	def initialize(top_left, top_right, grid, tree_marker)
 		@top_left = top_left
 		@top_right = top_right
@@ -59,37 +69,63 @@ class Square
 	end
 
 	def valid?
-		@bottom_right = traverse_down
-		@bottom_left = traverse_left
+		dx = top_right.x - top_left.x
+		dy = top_right.y - top_left.y
 
-		[@top_left, @top_right, @bottom_right, @bottom_left].all?
+		return false if dx.zero? && dy.zero?
+
+		rotation = Point.new(x: -dy, y: dx)
+
+		@bottom_right = Point.new(
+		  x: top_right.x + rotation.x,
+		  y: top_right.y + rotation.y
+		)
+
+		@bottom_left = Point.new(
+		  x: top_left.x + rotation.x,
+		  y: top_left.y + rotation.y
+		)
+
+		[
+		  top_left,
+		  top_right,
+		  bottom_right,
+		  bottom_left
+		].all? { |point| tree?(point) }
 	end
 
 	def to_s
 		[top_left, top_right, bottom_right, bottom_left].map(&:to_s).join
 	end
 
+	def id
+		[
+			top_left,
+			top_right,
+			bottom_right,
+			bottom_left
+		].map { |p| [p.x, p.y] }.sort
+	end
+
+	def eql?(other)
+		id == other.id
+	end
+
+	def hash
+		id.hash
+	end
+
 	private
 
+	def tree?(point)
+		return false if point.x.negative? || point.y.negative?
+		return false if point.x >= grid.size
+		return false if point.y >= grid[point.x].size
+
+		grid[point.x][point.y] == tree_marker
+	end
+
 	attr_reader :grid, :tree_marker
-
-	def traverse_down(from: :top_right)
-		from = self.public_send(from) if from.is_a?(Symbol)
-		return unless from
-		return if grid[from.x][from.y].nil?
-		down_node = grid[from.x][from.y + distance]
-		return if down_node.nil?
-		return Point.new(x: from.x, y: from.y + distance) if down_node == tree_marker
-	end
-
-	def traverse_left(from: :bottom_right)
-		from = self.public_send(from) if from.is_a?(Symbol)
-		return unless from
-		return if grid[from.x][from.y].nil?
-		left_node = grid[from.x - distance][from.y]
-		return if left_node.nil?
-		return Point.new(x: from.x - distance, y: from.y) if left_node == tree_marker
-	end
 end
 
 class Point
@@ -106,11 +142,12 @@ end
 
 [
 	{ path: "inputs/3_basic.txt", count: 1 },
-	{ path: "inputs/3_one.txt", count: 1 },
-	{ path: "inputs/3_two_squares.txt", count: 2 },
-	{ path: "inputs/3_five_squares.txt", count: 5 },
-	{ path: "inputs/3_thirty.txt", count: 30 },
-	{ path: "inputs/3.txt", count: 267 } # *
+	{ path: "inputs/3_one.txt", count: 5 },
+	{ path: "inputs/3_two_squares.txt", count: 3 },
+	{ path: "inputs/3_five_squares.txt", count: 6 },
+	{ path: "inputs/3_thirty.txt", count: 50 },
+	# { path: "inputs/3.txt", count: 267 } # *
+	{ path: "inputs/3.txt", count: 893 } # **,
 ].each do |h|
 	sol = Solution.new(h[:path])
 	raise "#{sol} count expected #{h[:count]}, got #{sol.count}" unless sol.count == h[:count]
